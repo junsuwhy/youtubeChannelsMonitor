@@ -378,3 +378,44 @@ async def test_video_snapshot_records_payload(db_session):
     assert log.video_ids is not None
     stored_ids = json.loads(log.video_ids)
     assert set(stored_ids) == set(video_ids)
+
+
+@pytest.mark.asyncio
+async def test_video_snapshot_payload_excludes_description(db_session):
+    """output_payload 只留快照欄位，不存說明欄、標籤等大欄位。"""
+    channel = await _add_channel(db_session)
+    await _add_video(
+        db_session, channel.id, "slim_vid", published_at=datetime(2026, 3, 10, tzinfo=timezone.utc)
+    )
+
+    detail = make_video_detail("slim_vid")
+    detail.update(
+        title="標題",
+        status="public",
+        description="很長的說明" * 1000,
+        tags=["a", "b"],
+        topic_categories=["https://en.wikipedia.org/wiki/Politics"],
+        duration="PT5M",
+        published_at=datetime(2026, 3, 10, tzinfo=timezone.utc),
+    )
+    mock_client = MagicMock()
+    mock_client.get_video_details = AsyncMock(return_value=[detail])
+
+    with patch(
+        "youtube_monitor.collector.jobs.video_snapshot.get_taipei_date",
+        return_value=TODAY,
+    ):
+        await run_video_snapshot_job(db_session, mock_client, current_hour=8)
+
+    log = (await db_session.execute(select(FetchLog))).scalar_one()
+    output_data = json.loads(log.output_payload)
+    assert output_data == [
+        {
+            "youtube_video_id": "slim_vid",
+            "title": "標題",
+            "status": "public",
+            "view_count": 1000,
+            "like_count": 50,
+            "comment_count": 10,
+        }
+    ]

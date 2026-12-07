@@ -27,6 +27,21 @@ class _DateTimeEncoder(json.JSONEncoder):
 
 TAIPEI_TZ = ZoneInfo("Asia/Taipei")
 
+# FetchLog.output_payload 只保留快照用得到的欄位。
+# 完整的 API 回應含說明欄、標籤等，每天每支影片重複存一次，曾讓資料庫長到 70GB。
+_PAYLOAD_FIELDS = (
+    "youtube_video_id",
+    "title",
+    "status",
+    "view_count",
+    "like_count",
+    "comment_count",
+)
+
+
+def _slim_payload(detail: dict) -> dict:
+    return {k: detail.get(k) for k in _PAYLOAD_FIELDS}
+
 
 async def run_video_snapshot_job(
     session: AsyncSession,
@@ -105,7 +120,7 @@ async def run_video_snapshot_job(
                 video = video_lookup[yt_id]
 
                 channel_video_ids[video.channel_id].append(yt_id)
-                channel_api_outputs[video.channel_id].append(detail)
+                channel_api_outputs[video.channel_id].append(_slim_payload(detail))
 
                 # Upsert VideoSnapshot with crawled_at
                 stmt = sqlite_insert(VideoSnapshot).values(

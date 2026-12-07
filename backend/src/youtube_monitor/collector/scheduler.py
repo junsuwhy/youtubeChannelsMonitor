@@ -8,7 +8,11 @@ from sqlalchemy import text
 
 from youtube_monitor.collector.jobs.channel_snapshot import run_channel_snapshot_job
 from youtube_monitor.collector.jobs.discover_videos import run_discover_videos_job
+from youtube_monitor.collector.jobs.fetch_log_cleanup import (
+    run_fetch_log_payload_cleanup,
+)
 from youtube_monitor.collector.jobs.video_snapshot import run_video_snapshot_job
+from youtube_monitor.config import settings
 
 logger = logging.getLogger(__name__)
 TAIPEI_TZ = ZoneInfo("Asia/Taipei")
@@ -43,6 +47,14 @@ async def _video_snapshot_wrapper(session_factory, youtube_client):
     current_hour = datetime.now(TAIPEI_TZ).hour
     async with session_factory() as session:
         await run_video_snapshot_job(session, youtube_client, current_hour=current_hour)
+
+
+async def _fetch_log_cleanup_wrapper(session_factory):
+    """Wrapper that clears FetchLog payloads older than the retention period."""
+    async with session_factory() as session:
+        await run_fetch_log_payload_cleanup(
+            session, retention_days=settings.fetch_log_payload_retention_days
+        )
 
 
 async def trigger_all_jobs():
@@ -98,6 +110,16 @@ def create_scheduler(session_factory, youtube_client) -> AsyncIOScheduler:
         id="wal_checkpoint",
         max_instances=1,
         misfire_grace_time=300,
+        kwargs={"session_factory": session_factory},
+    )
+
+    # FetchLog payload cleanup: daily at 04:15 Taipei (避開 :10/:30/:50 的抓取排程)
+    scheduler.add_job(
+        _fetch_log_cleanup_wrapper,
+        CronTrigger(hour=4, minute=15, timezone=TAIPEI_TZ),
+        id="fetch_log_cleanup",
+        max_instances=1,
+        misfire_grace_time=3600,
         kwargs={"session_factory": session_factory},
     )
 

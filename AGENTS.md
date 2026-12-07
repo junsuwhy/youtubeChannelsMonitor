@@ -60,6 +60,7 @@ python -m youtube_monitor.management.create_user --username admin --password <pw
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | |
 | `ENVIRONMENT` | `development` | Set to `production` in prod |
+| `FETCH_LOG_PAYLOAD_RETENTION_DAYS` | `7` | Days to keep `fetch_logs` payloads; older ones are set to NULL daily |
 
 ## Build Commands
 | Service | Command |
@@ -81,6 +82,7 @@ python -m youtube_monitor.management.create_user --username admin --password <pw
 | `discover_videos` | 06:00 | ~N channels × ≤4 pages × 1 unit |
 | `video_snapshot` | 08:00 | varies (3-tier sampling) |
 | WAL checkpoint | every hour | 0 |
+| `fetch_log_cleanup` | daily at 04:15 | 0 |
 
 Daily quota limit: **10,000 units**.
 

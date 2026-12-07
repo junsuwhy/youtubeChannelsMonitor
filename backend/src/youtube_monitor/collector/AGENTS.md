@@ -9,6 +9,7 @@ APScheduler-based data collection layer. Runs inside the FastAPI process. All jo
 | `discover_videos` | 06:00 daily | ~N × ≤4 | 1 |
 | `video_snapshot` | 08:00 daily | varies | 1 |
 | WAL checkpoint | every hour | 0 | 1 |
+| `fetch_log_cleanup` | 04:15 daily | 0 | 1 |
 
 `max_instances=1` on every job prevents SQLite lock contention from overlapping runs.
 
@@ -43,6 +44,12 @@ Three-tier sampling strategy:
 - Calls `videos.list(part="statistics")` batched by 50.
 - Videos absent from API response → `privacy_status` set to `private`.
 - Upserts `VideoSnapshot` rows.
+
+### `jobs/fetch_log_cleanup.py`
+- Sets `fetch_logs.input_payload` / `output_payload` to NULL for rows older than `FETCH_LOG_PAYLOAD_RETENTION_DAYS` (default 7), in batches of 1000 with a commit per batch.
+- The log rows themselves (status, counts, errors, `video_ids`) are kept.
+- Freed pages go to the SQLite freelist and are reused; the file only shrinks after a manual `VACUUM`.
+- `video_snapshot` stores only `youtube_video_id`, `title`, `status` and the three counts in `output_payload` — never the full API response (descriptions/tags once grew the DB to ~70 GB).
 
 ## `youtube_client.py`
 - Wraps `googleapiclient.discovery.build("youtube", "v3", ...)`.

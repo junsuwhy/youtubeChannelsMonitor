@@ -17,7 +17,7 @@ def _get_job(scheduler, job_id):
 
 
 def test_scheduler_creates_jobs():
-    """Verify all 4 jobs are registered."""
+    """Verify all 5 jobs are registered."""
     mock_session_factory = MagicMock()
     mock_youtube_client = MagicMock()
     scheduler = create_scheduler(mock_session_factory, mock_youtube_client)
@@ -26,7 +26,8 @@ def test_scheduler_creates_jobs():
     assert "discover_videos" in job_ids
     assert "video_snapshot" in job_ids
     assert "wal_checkpoint" in job_ids
-    assert len(job_ids) == 4
+    assert "fetch_log_cleanup" in job_ids
+    assert len(job_ids) == 5
 
 
 def test_scheduler_job_max_instances():
@@ -66,3 +67,13 @@ def test_channel_snapshot_runs_at_minute_50():
     fields = {f.name: str(f) for f in trigger.fields}
     assert fields["minute"] == "50"
     assert fields["hour"] == "*"
+
+
+def test_fetch_log_cleanup_runs_daily_at_0415():
+    scheduler = create_scheduler(MagicMock(), MagicMock())
+    job = _get_job(scheduler, "fetch_log_cleanup")
+    trigger = job.trigger
+    assert isinstance(trigger, CronTrigger)
+    fields = {f.name: str(f) for f in trigger.fields}
+    assert fields["hour"] == "4"
+    assert fields["minute"] == "15"

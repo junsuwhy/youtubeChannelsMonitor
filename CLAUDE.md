@@ -66,6 +66,7 @@ python -m youtube_monitor.management.create_user --username admin --password <pw
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | |
 | `ENVIRONMENT` | `development` | Set to `production` in prod |
+| `FETCH_LOG_PAYLOAD_RETENTION_DAYS` | `7` | Days to keep `fetch_logs` payloads; older ones are set to NULL daily |
 
 ## Build Commands
 | Service | Command |
@@ -87,6 +88,7 @@ python -m youtube_monitor.management.create_user --username admin --password <pw
 | `video_snapshot` | every hour at :30 | ~videos_in_slot ÷ 50 units |
 | `channel_snapshot` | every hour at :50 | ~channels_in_slot × 1 unit |
 | WAL checkpoint | every hour at :00 | 0 |
+| `fetch_log_cleanup` | daily at 04:15 | 0 — clears `fetch_logs` input/output payloads older than `FETCH_LOG_PAYLOAD_RETENTION_DAYS` |
 
 Each channel and video is assigned a `schedule_hour` (0–23, Taipei). Jobs process only rows matching the current hour. `discover_videos` updates `schedule_hour` when new videos are found.
 

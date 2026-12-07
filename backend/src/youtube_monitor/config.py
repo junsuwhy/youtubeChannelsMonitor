@@ -14,6 +14,9 @@ class Settings(BaseSettings):
 
     enable_scheduler: bool = True
 
+    # FetchLog 的 input/output payload 保留天數，超過的每天清成 NULL
+    fetch_log_payload_retention_days: int = 7
+
     model_config = {"env_file": ".env", "extra": "ignore"}
 
 
