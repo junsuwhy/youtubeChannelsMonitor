@@ -17,6 +17,8 @@ frontend/   React 19 + TypeScript + Vite
 
 **SQLite WAL mode.** `PRAGMA journal_mode=WAL` is set on every connection via a SQLAlchemy event listener in `database.py`. Do not disable.
 
+**`PRAGMA secure_delete=FAST` on every connection.** Debian-built SQLite defaults to `secure_delete=1`, which zero-fills every freed page; clearing `fetch_logs` payloads would then rewrite all their overflow pages. Set in the same listener as WAL (`database.py`) because `NullPool` opens a new connection after each commit. Do not remove.
+
 **`expire_on_commit=False` on all sessions.** Required for SQLAlchemy async to avoid `MissingGreenlet` errors when accessing attributes after commit.
 
 **QuotaExceededException = abort, no retry.** On HTTP 403 / quotaExceeded, raise immediately. Do not retry the failed request.

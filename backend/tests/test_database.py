@@ -54,6 +54,31 @@ async def test_wal_mode_enabled():
         os.unlink(db_path)
 
 
+async def test_secure_delete_fast_on_every_connection():
+    """每條新連線都要是 secure_delete=FAST (2)，不是 Debian 預設的 1。
+
+    NullPool 每次 checkout 都開新連線，所以連續兩條都要檢查。
+    """
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
+        db_path = f.name
+    try:
+        engine = create_async_engine(
+            f"sqlite+aiosqlite:///{db_path}",
+            poolclass=NullPool,
+        )
+        event.listen(engine.sync_engine, "connect", set_sqlite_pragmas)
+        modes = []
+        for _ in range(2):
+            async with engine.connect() as conn:
+                modes.append((await conn.execute(text("PRAGMA secure_delete"))).scalar())
+        await engine.dispose()
+        assert modes == [2, 2], f"Expected secure_delete=FAST (2), got: {modes}"
+    finally:
+        for suffix in ("", "-wal", "-shm"):
+            if os.path.exists(db_path + suffix):
+                os.unlink(db_path + suffix)
+
+
 async def test_foreign_keys_enabled(mem_session):
     """PRAGMA foreign_keys should return 1."""
     result = await mem_session.execute(text("PRAGMA foreign_keys"))
