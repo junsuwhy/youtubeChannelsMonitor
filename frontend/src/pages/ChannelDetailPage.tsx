@@ -13,7 +13,6 @@ import type { Video as VideoType, ChannelTrendPoint, AnomalyEvent } from "@/type
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -32,6 +31,7 @@ import { FetchLogsTab } from "./channel-detail/FetchLogsTab";
 import { SettingsTab } from "./channel-detail/SettingsTab";
 import { formatNumber } from "@/components/NumberFormatter";
 import { StatusBadge } from "@/components/StatusBadge";
+import { TagPicker } from "@/components/TagPicker";
 import { SourceBadge } from "@/components/SourceBadge";
 import { SparklineCard } from "@/components/SparklineCard";
 import { TrendChart } from "@/components/TrendChart";
@@ -47,7 +47,6 @@ export default function ChannelDetailPage() {
   const { canManageContent } = useAuth();
 
   const [tagPopoverOpen, setTagPopoverOpen] = useState(false);
-  const [newTag, setNewTag] = useState("");
   const [notesDialogOpen, setNotesDialogOpen] = useState(false);
   const [notesText, setNotesText] = useState("");
   const [isFetchingNow, setIsFetchingNow] = useState(false);
@@ -90,20 +89,8 @@ export default function ChannelDetailPage() {
     return <div className="p-6">無效的頻道 ID</div>;
   }
 
-  const handleAddTag = () => {
-    if (!newTag.trim() || !channel) return;
-    const currentTags = channel.tags || [];
-    if (currentTags.includes(newTag.trim())) {
-      setNewTag("");
-      setTagPopoverOpen(false);
-      return;
-    }
-    updateChannelMutation.mutate({
-      id: channelId,
-      data: { tags: [...currentTags, newTag.trim()] }
-    });
-    setNewTag("");
-    setTagPopoverOpen(false);
+  const handleTagsChange = (tags: string[]) => {
+    updateChannelMutation.mutate({ id: channelId, data: { tags } });
   };
 
   const handleSaveNotes = () => {
@@ -379,25 +366,25 @@ export default function ChannelDetailPage() {
 
                   <div className="flex items-center gap-2 flex-wrap">
                     {channel.tags?.map(tag => (
-                      <Badge key={tag} variant="outline">{tag}</Badge>
+                      <Badge key={tag} variant="outline">#{tag}</Badge>
                     ))}
                     {canManageContent && <Popover open={tagPopoverOpen} onOpenChange={setTagPopoverOpen}>
                       <PopoverTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-6 text-xs px-2">+ 新增標籤</Button>
+                        <Button variant="ghost" size="sm" className="h-6 text-xs px-2" data-testid="add-tag-button">+ 新增 hashtag</Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-64 p-3">
                         <div className="space-y-2">
-                          <h4 className="font-medium text-sm">新增標籤</h4>
-                          <div className="flex gap-2">
-                            <Input 
-                              value={newTag} 
-                              onChange={e => setNewTag(e.target.value)} 
-                              placeholder="輸入標籤名稱..." 
-                              className="h-8 text-sm"
-                              onKeyDown={(e) => e.key === 'Enter' && handleAddTag()}
-                            />
-                            <Button size="sm" className="h-8" onClick={handleAddTag}>新增</Button>
-                          </div>
+                          <h4 className="font-medium text-sm">新增 hashtag</h4>
+                          <TagPicker
+                            autoFocus
+                            selected={channel.tags || []}
+                            onChange={handleTagsChange}
+                            placeholder="輸入 hashtag..."
+                            data-testid="channel-tags-input"
+                          />
+                          {updateChannelMutation.isError && updateChannelMutation.variables?.data.tags !== undefined && (
+                            <p className="text-sm text-red-500">Hashtag 儲存失敗，請再試一次</p>
+                          )}
                         </div>
                       </PopoverContent>
                     </Popover>}

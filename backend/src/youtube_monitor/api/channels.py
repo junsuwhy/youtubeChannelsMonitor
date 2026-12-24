@@ -169,7 +169,8 @@ async def get_channel_tags(
         text(
             "SELECT DISTINCT json_each.value"
             " FROM channels, json_each(channels.tags)"
-            " WHERE channels.tags IS NOT NULL AND channels.tags != '[]'"
+            # Untagged channels hold JSON null, which json_each yields as a NULL row
+            " WHERE json_each.type = 'text'"
             " ORDER BY json_each.value"
         )
     )

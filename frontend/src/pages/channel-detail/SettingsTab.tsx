@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { TagPicker } from "@/components/TagPicker";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useChannel, useUpdateChannel } from "@/hooks/useChannels";
@@ -23,7 +23,6 @@ export function SettingsTab({ channelId }: SettingsTabProps) {
   const { data: channel } = useChannel(channelId);
   const updateChannelMutation = useUpdateChannel();
   
-  const [newTag, setNewTag] = useState("");
   const [localNotes, setLocalNotes] = useState(channel?.notes ?? "");
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -40,26 +39,12 @@ export function SettingsTab({ channelId }: SettingsTabProps) {
     });
   };
 
-  const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && newTag.trim()) {
-      e.preventDefault();
-      const currentTags = channel.tags || [];
-      if (!currentTags.includes(newTag.trim())) {
-        updateChannelMutation.mutate({
-          id: channelId,
-          data: { tags: [...currentTags, newTag.trim()] }
-        });
-      }
-      setNewTag("");
-    }
+  const handleTagsChange = (tags: string[]) => {
+    updateChannelMutation.mutate({ id: channelId, data: { tags } });
   };
 
   const handleRemoveTag = (tagToRemove: string) => {
-    const currentTags = channel.tags || [];
-    updateChannelMutation.mutate({
-      id: channelId,
-      data: { tags: currentTags.filter(t => t !== tagToRemove) }
-    });
+    handleTagsChange((channel.tags || []).filter(t => t !== tagToRemove));
   };
 
   const handleSaveNotes = () => {
@@ -136,16 +121,16 @@ export function SettingsTab({ channelId }: SettingsTabProps) {
       <Card>
         <CardHeader>
           <CardTitle>元資料管理</CardTitle>
-          <CardDescription>管理頻道標籤與內部備註。</CardDescription>
+          <CardDescription>管理頻道 hashtag 與內部備註。</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="space-y-2">
-            <Label>標籤</Label>
+            <Label>Hashtag</Label>
             <div className="flex flex-wrap gap-2 mb-2 p-3 min-h-[50px] border rounded-md bg-muted/30">
               {channel.tags && channel.tags.length > 0 ? (
                 channel.tags.map(tag => (
                   <Badge key={tag} variant="secondary" className="pr-1 gap-1">
-                    {tag}
+                    #{tag}
                     <Button 
                       variant="ghost" 
                       size="icon" 
@@ -158,17 +143,18 @@ export function SettingsTab({ channelId }: SettingsTabProps) {
                   </Badge>
                 ))
               ) : (
-                <span className="text-sm text-muted-foreground">尚未新增標籤</span>
+                <span className="text-sm text-muted-foreground">尚未新增 hashtag</span>
               )}
             </div>
-            <Input 
-              placeholder="輸入標籤名稱後按 Enter 新增..." 
-              value={newTag}
-              onChange={e => setNewTag(e.target.value)}
-              onKeyDown={handleAddTag}
-              className="max-w-[300px]"
+            <TagPicker
+              selected={channel.tags || []}
+              onChange={handleTagsChange}
+              className="max-w-[360px]"
               data-testid="settings-tags-input"
             />
+            {updateChannelMutation.isError && updateChannelMutation.variables?.data.tags !== undefined && (
+              <p className="text-sm text-red-500">Hashtag 儲存失敗，請再試一次</p>
+            )}
           </div>
 
           <div className="space-y-2">

@@ -26,6 +26,8 @@ import { SparklineCard } from "@/components/SparklineCard";
 import { Pagination } from "@/components/Pagination";
 import { SourceBadge } from "@/components/SourceBadge";
 import { StatusBadge } from "@/components/StatusBadge";
+import { TagPicker } from "@/components/TagPicker";
+import { mergeTags } from "@/lib/tags";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -71,7 +73,8 @@ export default function ChannelListPage() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [batchAction, setBatchAction] = useState<"pause" | "delete" | null>(null);
   const [batchTagDialogOpen, setBatchTagDialogOpen] = useState(false);
-  const [batchTagsInput, setBatchTagsInput] = useState("");
+  const [batchTags, setBatchTags] = useState<string[]>([]);
+  const [batchTagDraft, setBatchTagDraft] = useState("");
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -136,15 +139,27 @@ export default function ChannelListPage() {
     }
   };
 
+  const closeBatchTagDialog = () => {
+    setBatchTagDialogOpen(false);
+    setBatchTags([]);
+    setBatchTagDraft("");
+  };
+
   const handleBatchTagSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const tagsArray = batchTagsInput.split(",").map(t => t.trim()).filter(Boolean);
-    if (tagsArray.length === 0) return;
+    const newTags = mergeTags(batchTags, [batchTagDraft], availableTags);
+    if (newTags.length === 0) return;
     try {
-      await Promise.all(Array.from(selectedIds).map(id => updateChannel(id, { tags: tagsArray })));
+      // Add to each channel's own tags; PATCH replaces the whole list
+      await Promise.all(
+        channels
+          .filter(c => selectedIds.has(c.id))
+          .map(c => updateChannel(c.id, { tags: mergeTags(c.tags || [], newTags) }))
+      );
       queryClient.invalidateQueries({ queryKey: ["channels"] });
-      setBatchTagDialogOpen(false);
-      setBatchTagsInput("");
+      queryClient.invalidateQueries({ queryKey: ["channel"] });
+      queryClient.invalidateQueries({ queryKey: ["channel-tags"] });
+      closeBatchTagDialog();
       setSelectedIds(new Set());
     } catch (err) {
       console.error("Batch tag failed", err);
@@ -420,22 +435,22 @@ export default function ChannelListPage() {
         <Popover>
           <PopoverTrigger asChild>
             <Button data-testid="tags-filter" variant="outline" className="w-full sm:w-[150px] justify-between">
-              {selectedTags.length > 0 ? `${selectedTags.length} 標籤` : "所有標籤"}
+              {selectedTags.length > 0 ? `${selectedTags.length} 個 hashtag` : "所有 hashtag"}
               <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-[200px] p-0">
             <Command>
-              <CommandInput placeholder="搜尋標籤..." />
+              <CommandInput placeholder="搜尋 hashtag..." />
               <CommandList>
-                <CommandEmpty>找不到標籤</CommandEmpty>
+                <CommandEmpty>找不到 hashtag</CommandEmpty>
                 <CommandGroup>
                   {availableTags.map((tag) => {
                     const isSelected = selectedTags.includes(tag);
                     return (
                       <CommandItem
                         key={tag}
-                        value={tag}
+                        value={`#${tag}`}
                         onSelect={() => {
                           const newTags = isSelected
                             ? selectedTags.filter((t) => t !== tag)
@@ -444,7 +459,7 @@ export default function ChannelListPage() {
                         }}
                       >
                         <Check className={cn("mr-2 h-4 w-4", isSelected ? "opacity-100" : "opacity-0")} />
-                        {tag}
+                        #{tag}
                       </CommandItem>
                     );
                   })}
@@ -568,7 +583,7 @@ export default function ChannelListPage() {
                           {channel.tags && channel.tags.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-0.5">
                               {channel.tags.slice(0, 3).map(tag => (
-                                <Badge key={tag} variant="secondary" className="text-[10px] px-1 h-4 font-normal">{tag}</Badge>
+                                <Badge key={tag} variant="secondary" className="text-[10px] px-1 h-4 font-normal">#{tag}</Badge>
                               ))}
                               {channel.tags.length > 3 && (
                                 <TooltipProvider>
@@ -579,7 +594,7 @@ export default function ChannelListPage() {
                                       </Badge>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                      {channel.tags.join(', ')}
+                                      {channel.tags.map(t => `#${t}`).join(' ')}
                                     </TooltipContent>
                                   </Tooltip>
                                 </TooltipProvider>
@@ -720,11 +735,11 @@ export default function ChannelListPage() {
                   {channel.tags && channel.tags.length > 0 ? (
                     <div className="flex flex-wrap gap-1">
                       {channel.tags.map(tag => (
-                        <Badge key={tag} variant="secondary" className="text-[10px] px-1.5 h-4 font-normal">{tag}</Badge>
+                        <Badge key={tag} variant="secondary" className="text-[10px] px-1.5 h-4 font-normal">#{tag}</Badge>
                       ))}
                     </div>
                   ) : (
-                    <span className="text-xs text-muted-foreground italic">無標籤</span>
+                    <span className="text-xs text-muted-foreground italic">無 hashtag</span>
                   )}
                 </div>
                 <div className="grid grid-cols-3 divide-x border-b">
@@ -790,7 +805,7 @@ export default function ChannelListPage() {
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => setBatchTagDialogOpen(true)}>
               <Tag className="w-4 h-4 mr-2" />
-              加標籤
+              加 hashtag
             </Button>
             <Button size="sm" variant="outline" onClick={() => setBatchAction("pause")}>
               <Pause className="w-4 h-4 mr-2" />
@@ -808,16 +823,41 @@ export default function ChannelListPage() {
         </div>
       )}
 
-      <Dialog open={batchTagDialogOpen} onOpenChange={setBatchTagDialogOpen}>
+      <Dialog open={batchTagDialogOpen} onOpenChange={(open) => !open && closeBatchTagDialog()}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>批次加標籤</DialogTitle>
+            <DialogTitle>批次加 hashtag</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleBatchTagSubmit} className="space-y-4 pt-4">
-            <Label>標籤 (多個標籤請用逗號分隔)</Label>
-            <Input value={batchTagsInput} onChange={e => setBatchTagsInput(e.target.value)} placeholder="例如: 政治, 新聞" />
+            <Label>要加上的 hashtag（保留各頻道原有的）</Label>
+            {batchTags.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {batchTags.map(tag => (
+                  <Badge key={tag} variant="secondary" className="pr-1 gap-1">
+                    #{tag}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-4 w-4 rounded-full hover:bg-muted"
+                      onClick={() => setBatchTags(prev => prev.filter(t => t !== tag))}
+                    >
+                      <X className="h-3 w-3" />
+                      <span className="sr-only">移除 {tag}</span>
+                    </Button>
+                  </Badge>
+                ))}
+              </div>
+            )}
+            <TagPicker
+              inline
+              selected={batchTags}
+              onChange={setBatchTags}
+              onDraftChange={setBatchTagDraft}
+              data-testid="batch-tags-input"
+            />
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setBatchTagDialogOpen(false)}>取消</Button>
+              <Button type="button" variant="outline" onClick={closeBatchTagDialog}>取消</Button>
               <Button type="submit">儲存</Button>
             </div>
           </form>

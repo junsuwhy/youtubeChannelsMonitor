@@ -1,18 +1,36 @@
-from pydantic import BaseModel, field_validator
 from datetime import datetime, timezone
-from typing import Optional, Any, List
+from typing import Annotated, Optional, Any, List
+
+from pydantic import AfterValidator, BaseModel, field_validator
+
+
+def _normalize_tags(tags: List[str]) -> List[str]:
+    """Store hashtags without '#', split on commas, drop blanks and duplicates.
+
+    Commas cannot be part of a tag: GET /channels?tags= uses them as separator.
+    """
+    result: dict[str, str] = {}
+    for raw in tags:
+        for part in raw.replace("，", ",").split(","):
+            tag = part.strip().lstrip("#＃").strip()
+            if tag:
+                result.setdefault(tag.lower(), tag)
+    return list(result.values())
+
+
+Tags = Annotated[List[str], AfterValidator(_normalize_tags)]
 
 
 class ChannelCreate(BaseModel):
     youtube_channel_id: str
     channel_name: Optional[str] = None
-    tags: Optional[List[str]] = None
+    tags: Optional[Tags] = None
     source: str = "manual"
 
 
 class ChannelUpdate(BaseModel):
     channel_name: Optional[str] = None
-    tags: Optional[Any] = None
+    tags: Optional[Tags] = None
     status: Optional[str] = None
     description: Optional[str] = None
 

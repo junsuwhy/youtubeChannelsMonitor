@@ -134,3 +134,36 @@ async def test_get_channel_tags_returns_distinct_sorted_tags(api_client_with_ses
     assert response.status_code == 200
     data = response.json()
     assert data == ["tag1", "tag2", "tag3"]
+
+
+async def test_get_channel_tags_ignores_untagged_channels(api_client_with_session):
+    """Channels created without tags store JSON null and must not break the list."""
+    client, session = api_client_with_session
+    await _seed_channels(session)
+    session.add(Channel(youtube_channel_id="UCnulltags001", tags=None))
+    session.add(Channel(youtube_channel_id="UCemptytags01", tags=[]))
+    await session.commit()
+
+    response = await client.get("/api/channels/tags")
+    assert response.status_code == 200
+    assert response.json() == ["tag1", "tag2", "tag3"]
+
+
+async def test_update_channel_normalizes_hashtags(api_client_with_session):
+    from youtube_monitor.auth.deps import require_content_admin
+
+    app.dependency_overrides[require_content_admin] = mock_current_user
+    client, session = api_client_with_session
+    channel = Channel(youtube_channel_id="UCnormalize01")
+    session.add(channel)
+    await session.commit()
+
+    response = await client.patch(
+        f"/api/channels/{channel.id}",
+        json={"tags": ["#政治", "＃ 健康謠言 ", "政治", "COVID", "covid", "a，b", " # "]},
+    )
+    assert response.status_code == 200
+    assert response.json()["tags"] == ["政治", "健康謠言", "COVID", "a", "b"]
+
+    response = await client.patch(f"/api/channels/{channel.id}", json={"tags": []})
+    assert response.json()["tags"] == []
