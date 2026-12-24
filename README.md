@@ -30,7 +30,10 @@ YouTube 頻道監控平台 — a platform to track YouTube content farm channels
 cp .env.example .env
 # Edit .env — fill in YOUTUBE_API_KEY (get from Google Cloud Console)
 docker compose up -d
-# Open http://localhost:3000
+# Open http://localhost:3011
+# Backend API docs: http://localhost:8011/docs
+# Override host ports with FRONTEND_PORT / BACKEND_PORT in .env;
+# ports bind to 127.0.0.1 unless BIND_ADDR is set (see .env.example)
 ```
 
 ## Initialize Admin Account
@@ -95,7 +98,7 @@ pnpm build
 
 ## API Documentation
 
-FastAPI auto-generates interactive API docs at: http://localhost:8000/docs
+FastAPI auto-generates interactive API docs at: http://localhost:8011/docs (Docker) or http://localhost:8000/docs (dev server)
 
 ## Architecture Decisions
 

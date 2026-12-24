@@ -12,3 +12,5 @@ dist
 nohup.out
 .*
 *.bak*
+*.db-wal
+*.db-shm

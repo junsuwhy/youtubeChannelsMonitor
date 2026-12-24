@@ -29,8 +29,9 @@ frontend/   React 19 + TypeScript + Vite
 ```bash
 cp .env.example .env          # set YOUTUBE_API_KEY and SECRET_KEY
 docker compose up -d
-# backend → http://localhost:8000  (API docs: /docs)
-# frontend → http://localhost:3000
+# backend → http://localhost:8011  (API docs: /docs)
+# frontend → http://localhost:3011
+# host ports/bind address: FRONTEND_PORT, BACKEND_PORT, BIND_ADDR in .env
 ```
 
 ### Backend dev server
@@ -89,8 +90,8 @@ python -m youtube_monitor.management.create_user --username admin --password <pw
 Daily quota limit: **10,000 units**.
 
 ## API Docs
-Swagger UI: `http://localhost:8000/docs`
-ReDoc: `http://localhost:8000/redoc`
+Swagger UI: `http://localhost:8011/docs` (Docker; `:8000` with the dev server)
+ReDoc: `http://localhost:8011/redoc` (Docker; `:8000` with the dev server)
 
 ## No CI Pipeline
 No `.github/workflows/` exists. All dev flow is manual (`pytest`, `ruff`, `pnpm build`).
